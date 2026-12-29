@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
 :root {
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-editorial: 'Cormorant Garamond', Georgia, serif;
+  --font-hand: 'Caveat', cursive;
+}
+
+:root {
   --cherry-pink: #F28599;
   --cherry-blush: #FAD6DF;
   --burgundy: #69122A;
