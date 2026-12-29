@@ -19,7 +19,7 @@ import type {
 import { BackArrowIcon, ChevronLeftIcon, ChevronRightIcon, ConfettiIcon, CrownIcon, StampIcon } from './Icons';
 import OwnerStudioDrawer from './OwnerStudioDrawer';
 import RoomStage from './RoomStage';
-import SpotifyMiniPlayer from './SpotifyMiniPlayer';
+import YouTubeMiniPlayer from './YouTubeMiniPlayer';
 import { AddWishModal, AllWishesModal } from './WishModals';
 
 function fileToDataUrl(file: File): Promise<string> {
@@ -975,8 +975,8 @@ export default function BirthdayRoomApp() {
         )}
       </div>
 
-      {/* Mini Vinyl Music Player (Spotify IFrame API) */}
-      <SpotifyMiniPlayer />
+      {/* Mini Vinyl Music Player (YouTube IFrame API - Full Tracks) */}
+      <YouTubeMiniPlayer />
 
       {/* Bottom Camera Navigation Dock (Semantic Footer Landmark, 2 of 2 allowed blur surfaces under R-10) */}
       <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]">
