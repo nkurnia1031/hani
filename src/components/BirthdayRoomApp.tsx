@@ -54,6 +54,9 @@ export default function BirthdayRoomApp() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [bgmPlaying, setBgmPlaying] = useState(false);
+  const [spotifyOpen, setSpotifyOpen] = useState(false);
+  const SPOTIFY_ALBUM_URL = 'https://open.spotify.com/album/4yP0hdKOZPNshxUOjY0cZj';
+  const SPOTIFY_EMBED_URL = 'https://open.spotify.com/embed/album/4yP0hdKOZPNshxUOjY0cZj?utm_source=generator&theme=0';
   const [voicePlaying, setVoicePlaying] = useState(false);
   const [voiceElapsed, setVoiceElapsed] = useState(0);
 
@@ -907,31 +910,95 @@ export default function BirthdayRoomApp() {
         )}
       </div>
 
-      {/* Mini Vinyl Music Player */}
+      {/* Mini Vinyl Music Player + Spotify Album Embed */}
       <aside
-        className="fixed bottom-24 sm:bottom-5 left-4 z-30 flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#240610]/94 border border-[#FAD6DF]/30 shadow-xl"
+        className="fixed bottom-24 sm:bottom-5 left-4 z-30 flex flex-col items-start gap-2"
         aria-label="Pemutar musik latar"
       >
-        <button
-          type="button"
-          onClick={toggleBgm}
-          aria-pressed={bgmPlaying}
-          aria-label="Putar atau jeda musik latar"
-          className="w-11 h-11 rounded-full bg-[#160409] border-2 border-[#F28599] flex items-center justify-center relative shrink-0 hover:scale-105 transition"
-        >
-          <span
-            className={`vinyl-disc ${bgmPlaying ? 'spinning' : ''} w-8 h-8 rounded-full flex items-center justify-center`}
-            style={{
-              background:
-                'repeating-radial-gradient(circle, #22060E 0px, #22060E 2px, #3E0B1A 3px, #22060E 4px)',
-            }}
+        {spotifyOpen && (
+          <div
+            className="w-[320px] max-w-[calc(100vw-2rem)] rounded-xl bg-[#240610]/96 border border-[#FAD6DF]/30 shadow-2xl p-2.5 space-y-2"
+            role="region"
+            aria-label="Pemutar Album Spotify After Hours"
           >
-            <span className="w-3 h-3 rounded-full bg-[#F28599] border border-[#FDF7F5]" />
-          </span>
-        </button>
-        <div className="hidden md:block pr-2">
-          <p className="text-[11px] font-semibold text-[#FDF7F5] leading-tight">After Hours Cherry Vinyl</p>
-          <p className="text-[10px] text-[#FAD6DF]/85">{bgmPlaying ? 'Musik menyala (klik jeda)' : 'Musik mati (klik putar)'}</p>
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-[#FDF7F5] truncate">The Weeknd · After Hours</p>
+                <p className="text-[10px] text-[#FAD6DF]/75 truncate">Album Spotify · Late Night Edit</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <a
+                  href={SPOTIFY_ALBUM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2 py-1 rounded text-[10px] font-semibold text-[#FAD6DF] border border-[#FAD6DF]/30 hover:bg-[#69122A] transition"
+                >
+                  Buka
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSpotifyOpen(false)}
+                  aria-label="Tutup pemutar Spotify"
+                  className="w-6 h-6 rounded text-xs text-[#FDF7F5] hover:bg-[#69122A] flex items-center justify-center transition"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            <iframe
+              title="Spotify Embed: The Weeknd - After Hours"
+              src={SPOTIFY_EMBED_URL}
+              width="100%"
+              height="352"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+              className="block w-full rounded-lg border-0 bg-[#160409]"
+            />
+          </div>
+        )}
+
+        <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#240610]/94 border border-[#FAD6DF]/30 shadow-xl">
+          <button
+            type="button"
+            onClick={toggleBgm}
+            aria-pressed={bgmPlaying}
+            aria-label="Putar atau jeda musik latar"
+            className="w-11 h-11 rounded-full bg-[#160409] border-2 border-[#F28599] flex items-center justify-center relative shrink-0 hover:scale-105 transition"
+          >
+            <span
+              className={`vinyl-disc ${bgmPlaying ? 'spinning' : ''} w-8 h-8 rounded-full flex items-center justify-center`}
+              style={{
+                background:
+                  'repeating-radial-gradient(circle, #22060E 0px, #22060E 2px, #3E0B1A 3px, #22060E 4px)',
+              }}
+            >
+              <span className="w-3 h-3 rounded-full bg-[#F28599] border border-[#FDF7F5]" />
+            </span>
+          </button>
+          <div className="hidden md:block pr-1">
+            <p className="text-[11px] font-semibold text-[#FDF7F5] leading-tight">After Hours Cherry Vinyl</p>
+            <p className="text-[10px] text-[#FAD6DF]/85">{bgmPlaying ? 'Musik menyala (klik jeda)' : 'Musik mati (klik putar)'}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !spotifyOpen;
+              if (next && bgmPlaying) {
+                audioRef.current?.stopBgm();
+                setBgmPlaying(false);
+              }
+              setSpotifyOpen(next);
+            }}
+            aria-expanded={spotifyOpen}
+            aria-label="Buka atau tutup album Spotify After Hours"
+            className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold border transition shrink-0 ${
+              spotifyOpen
+                ? 'bg-[#69122A] text-[#FDF7F5] border-[#F28599]'
+                : 'bg-[#160409]/80 text-[#FAD6DF] border-[#FAD6DF]/30 hover:bg-[#69122A]/80'
+            }`}
+          >
+            Spotify
+          </button>
         </div>
       </aside>
 
