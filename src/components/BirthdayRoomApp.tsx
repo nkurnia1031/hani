@@ -549,7 +549,7 @@ export default function BirthdayRoomApp() {
       {loading && (
         <div
           role="status"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 rounded-md bg-[#240610]/95 border border-[#FAD6DF]/35 text-[#FDF7F5] px-4 py-2.5 text-xs shadow-xl"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[70] rounded-md bg-[#240610]/95 border border-[#FAD6DF]/35 text-[#FDF7F5] px-4 py-2.5 text-xs shadow-xl"
         >
           Memuat ruangan Chapter 23...
         </div>
@@ -558,7 +558,7 @@ export default function BirthdayRoomApp() {
       {errorMsg && (
         <div
           role="alert"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92vw] rounded-md bg-[#69122A] border border-[#FAD6DF]/50 text-[#FDF7F5] px-4 py-3 shadow-2xl flex items-center justify-between gap-3"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[70] max-w-md w-[92vw] rounded-md bg-[#69122A] border border-[#FAD6DF]/50 text-[#FDF7F5] px-4 py-3 shadow-2xl flex items-center justify-between gap-3"
         >
           <p className="text-xs leading-snug">{errorMsg}</p>
           <button
@@ -574,7 +574,7 @@ export default function BirthdayRoomApp() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed top-5 left-1/2 -translate-x-1/2 z-50 rounded-md bg-[#69122A] border border-[#FAD6DF]/40 text-[#FDF7F5] px-4 py-2.5 text-xs font-medium shadow-2xl"
+          className="fixed top-5 left-1/2 -translate-x-1/2 z-[70] pointer-events-none rounded-md bg-[#69122A] border border-[#FAD6DF]/40 text-[#FDF7F5] px-4 py-2.5 text-xs font-medium shadow-2xl"
         >
           {toastMsg}
         </div>
