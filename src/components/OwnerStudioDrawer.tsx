@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BoardState } from '@/types/board';
 
 interface OwnerStudioDrawerProps {
@@ -54,6 +54,17 @@ export default function OwnerStudioDrawer({
   const [giftNote, setGiftNote] = useState('');
   const [giftUrl, setGiftUrl] = useState('');
   const [giftFile, setGiftFile] = useState<File | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setChapter(state.hero.chapter);
+    setTitle(state.hero.title);
+    setDateMeta(state.hero.dateMeta);
+    setSubtitle(state.hero.subtitle);
+    setMonoTitle(state.monologue.title);
+    setMonoBody(state.monologue.paragraphs.join('\n\n'));
+    setMonoSign(state.monologue.signature);
+  }, [open, state.hero, state.monologue]);
 
   if (!open) return null;
 

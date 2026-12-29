@@ -121,3 +121,24 @@ export const DEFAULT_BOARD_STATE: BoardState = {
     },
   ],
 };
+
+export const EMPTY_BOARD_STATE: BoardState = {
+  hero: {
+    chapter: 'Chapter 23',
+    title: 'Ruang Baru',
+    dateMeta: '',
+    subtitle: '',
+    photo: '',
+    caption: '',
+  },
+  monologue: {
+    date: '',
+    title: 'Jurnal Baru',
+    paragraphs: [],
+    signature: '',
+    voiceNoteUrl: null,
+  },
+  gallery: [],
+  gifts: [],
+  wishes: [],
+};

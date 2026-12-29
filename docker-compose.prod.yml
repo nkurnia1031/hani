@@ -1,9 +1,15 @@
 services:
   hani-edit:
-    image: ghcr.io/${GHCR_OWNER:?Set GHCR_OWNER in .env}/${GHCR_REPO:-chapter-23-the-hani-edit}:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GHCR_OWNER:-nkurnia1031}/${GHCR_REPO:-hani}:${IMAGE_TAG:-latest}
     container_name: chapter-23-hani-edit
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - hani_data:/app/data
     environment:
       NODE_ENV: production
+      HANI_DATA_FILE: /app/data/store.json
     restart: unless-stopped
+
+volumes:
+  hani_data:

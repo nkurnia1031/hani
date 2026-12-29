@@ -49,8 +49,9 @@ export default function BirthdayRoomApp() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showStudioDrawer, setShowStudioDrawer] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
-  const [loginEmail, setLoginEmail] = useState('hani@cherryedit.demo');
-  const [loginPass, setLoginPass] = useState('cherry23');
+  const [serverInitialized, setServerInitialized] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPass, setLoginPass] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [bgmPlaying, setBgmPlaying] = useState(false);
@@ -71,31 +72,68 @@ export default function BirthdayRoomApp() {
     toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2600);
   }, []);
 
-  const persistLocal = useCallback((next: BoardState) => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setErrorMsg(null);
-    } catch {
-      setErrorMsg('Gagal menyimpan ke memori browser (kuota penuh atau mode privat). Gunakan ukuran foto lebih kecil.');
-    }
+  const persistServerBoard = useCallback((next: BoardState) => {
+    void (async () => {
+      try {
+        const res = await fetch('/api/board', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ board: next }),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          setErrorMsg(data.error || 'Gagal menyimpan perubahan ke server.');
+          return;
+        }
+        setErrorMsg(null);
+      } catch {
+        setErrorMsg('Gagal menghubungi server saat menyimpan perubahan.');
+      }
+    })();
   }, []);
 
-  // Load initial data from Supabase (or localStorage fallback in Demo Mode)
+  // Load initial data from Supabase or Server Store (/api/board)
   useEffect(() => {
     if (!supabaseLive) {
-      try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as BoardState;
-          if (parsed?.hero && Array.isArray(parsed.gifts)) {
-            setState(parsed);
+      let cancelled = false;
+      setLoading(true);
+      void (async () => {
+        try {
+          const res = await fetch('/api/board', { cache: 'no-store' });
+          if (!res.ok) throw new Error('Gagal memuat data ruang dari server.');
+          const data = (await res.json()) as {
+            initialized?: boolean;
+            isOwner?: boolean;
+            ownerEmail?: string | null;
+            board?: BoardState;
+          };
+          if (cancelled) return;
+          if (data.board?.hero && Array.isArray(data.board.gifts)) {
+            setState(data.board);
           }
+          const authed = Boolean(data.isOwner);
+          setIsOwner(authed);
+          setServerInitialized(Boolean(data.initialized));
+          if (data.ownerEmail) setLoginEmail(data.ownerEmail);
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('studio') === '1' && authed) {
+            setShowStudioDrawer(true);
+            window.history.replaceState({}, '', '/');
+          }
+        } catch {
+          if (!cancelled) setErrorMsg('Gagal memuat data ruang dari server, menampilkan data cadangan.');
+        } finally {
+          if (!cancelled) setLoading(false);
         }
-      } catch {
-        setErrorMsg('Memori lokal tidak dapat dibaca, menampilkan data awal.');
-      }
-      setLoading(false);
-      return;
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
 
     const supabase = createClient();
@@ -322,19 +360,25 @@ export default function BirthdayRoomApp() {
 
   const handleToggleClaim = async (gift: GiftItem) => {
     const nextClaimed = !gift.claimed;
-    setState((prev) => {
-      const updated: BoardState = {
-        ...prev,
-        gifts: prev.gifts.map((g) => (g.id === gift.id ? { ...g, claimed: nextClaimed } : g)),
-      };
-      if (!supabaseLive) persistLocal(updated);
-      return updated;
-    });
+    setState((prev) => ({
+      ...prev,
+      gifts: prev.gifts.map((g) => (g.id === gift.id ? { ...g, claimed: nextClaimed } : g)),
+    }));
 
     if (supabaseLive) {
       const supabase = createClient()!;
       const { error } = await supabase.rpc('toggle_gift_claim', { target_gift_id: gift.id });
       if (error) {
+        setErrorMsg('Gagal memperbarui status claim hadiah. Coba lagi.');
+        return;
+      }
+    } else {
+      const res = await fetch(`/api/board/gifts/${encodeURIComponent(gift.id)}/claim`, { method: 'POST' });
+      if (!res.ok) {
+        setState((prev) => ({
+          ...prev,
+          gifts: prev.gifts.map((g) => (g.id === gift.id ? { ...g, claimed: !nextClaimed } : g)),
+        }));
         setErrorMsg('Gagal memperbarui status claim hadiah. Coba lagi.');
         return;
       }
@@ -368,12 +412,14 @@ export default function BirthdayRoomApp() {
         };
         setState((prev) => ({ ...prev, wishes: [created, ...prev.wishes] }));
       } else {
-        const created: WishItem = { id: `w-${Date.now()}`, ...payload };
-        setState((prev) => {
-          const next = { ...prev, wishes: [created, ...prev.wishes] };
-          persistLocal(next);
-          return next;
+        const res = await fetch('/api/board/wishes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
         });
+        const data = (await res.json()) as { ok?: boolean; wish?: WishItem; error?: string };
+        if (!res.ok || !data.wish) throw new Error(data.error || 'Gagal menyimpan ucapan.');
+        setState((prev) => ({ ...prev, wishes: [data.wish!, ...prev.wishes] }));
       }
       showToast('Love Note berhasil ditempel ke dinding.');
       triggerConfetti();
@@ -399,9 +445,18 @@ export default function BirthdayRoomApp() {
           setLoginError('Email atau kata sandi Supabase tidak cocok.');
           return;
         }
-      } else if (loginPass !== 'cherry23') {
-        setLoginError('Kata sandi demo salah. Gunakan: cherry23');
-        return;
+      } else {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: loginEmail.trim(), password: loginPass }),
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          setLoginError(data.error || 'Email atau kata sandi pemilik tidak cocok.');
+          return;
+        }
+        setServerInitialized(true);
       }
       setIsOwner(true);
       setShowLoginModal(false);
@@ -539,13 +594,19 @@ export default function BirthdayRoomApp() {
             <div className="lined-paper rounded-sm p-6 sm:p-8 border border-[#69122A]/20 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
               <div className="sm:col-span-5">
                 <div className="polaroid-card" style={{ transform: 'rotate(-2.5deg)' }}>
-                  <img
-                    src={state.hero.photo}
-                    alt="Foto utama edisi ulang tahun Hani"
-                    width={400}
-                    height={533}
-                    className="w-full aspect-[3/4] object-cover block"
-                  />
+                  {state.hero.photo ? (
+                    <img
+                      src={state.hero.photo}
+                      alt="Foto utama edisi ulang tahun Hani"
+                      width={400}
+                      height={533}
+                      className="w-full aspect-[3/4] object-cover block"
+                    />
+                  ) : (
+                    <div className="w-full aspect-[3/4] bg-[#FCE3E9] flex items-center justify-center text-center p-4 text-xs text-[#7C4453]">
+                      Belum ada foto utama. Unggah melalui Owner Studio.
+                    </div>
+                  )}
                   <p className="mt-2 text-center font-hand text-xl text-[#69122A]">{state.hero.caption} &#9825;</p>
                 </div>
               </div>
@@ -643,7 +704,13 @@ export default function BirthdayRoomApp() {
                     <p className="font-editorial italic text-sm font-semibold text-[#69122A]">Buku Harian Chapter 23</p>
                     <p className="font-hand text-2xl text-[#7C4453] mt-0.5">{state.monologue.date}</p>
                     <div className="polaroid-card mt-4 w-44 mx-auto" style={{ transform: 'rotate(-2deg)' }}>
-                      <img src={state.hero.photo} alt="Iced Americano dan buku di depan jendela kota" width={300} height={225} className="w-full aspect-[4/3] object-cover block" />
+                      {state.hero.photo ? (
+                        <img src={state.hero.photo} alt="Iced Americano dan buku di depan jendela kota" width={300} height={225} className="w-full aspect-[4/3] object-cover block" />
+                      ) : (
+                        <div className="w-full aspect-[4/3] bg-[#FCE3E9] flex items-center justify-center text-[10px] text-[#7C4453] p-2 text-center">
+                          Tambahkan foto di Studio
+                        </div>
+                      )}
                       <p className="mt-1.5 text-center font-hand text-lg text-[#69122A]">After Hours &#9825;</p>
                     </div>
                   </div>
@@ -1098,7 +1165,9 @@ export default function BirthdayRoomApp() {
             <p className="text-xs text-[#7C4453] mb-4">
               {supabaseLive
                 ? 'Masuk dengan akun pemilik Supabase untuk mengedit konten ruangan.'
-                : 'Mode demo lokal aktif. Gunakan sandi demo cherry23 untuk membuka studio.'}
+                : serverInitialized
+                  ? 'Masuk dengan email dan kata sandi pemilik yang dibuat saat inisialisasi.'
+                  : 'Ruang belum diinisialisasi. Buka /init terlebih dahulu untuk membuat akun pemilik dan menghapus preset.'}
             </p>
             <form onSubmit={handleOwnerLogin} className="space-y-3.5">
               <div>
@@ -1116,7 +1185,7 @@ export default function BirthdayRoomApp() {
               </div>
               <div>
                 <label htmlFor="owner-pass" className="block text-xs font-semibold text-[#69122A] mb-1">
-                  Kata Sandi {!supabaseLive && '(Demo: cherry23)'}
+                  Kata Sandi
                 </label>
                 <input
                   id="owner-pass"
@@ -1151,7 +1220,11 @@ export default function BirthdayRoomApp() {
         busy={busy}
         onClose={() => setShowStudioDrawer(false)}
         onLogout={async () => {
-          if (supabaseLive) await createClient()?.auth.signOut();
+          if (supabaseLive) {
+            await createClient()?.auth.signOut();
+          } else {
+            await fetch('/api/auth/logout', { method: 'POST' });
+          }
           setIsOwner(false);
           setShowStudioDrawer(false);
           showToast('Keluar dari Owner Studio.');
@@ -1179,7 +1252,7 @@ export default function BirthdayRoomApp() {
             }
             setState((prev) => {
               const next = { ...prev, hero: updatedHero };
-              if (!supabaseLive) persistLocal(next);
+              if (!supabaseLive) persistServerBoard(next);
               return next;
             });
             showToast('Perubahan Hero tersimpan.');
@@ -1210,7 +1283,7 @@ export default function BirthdayRoomApp() {
             }
             setState((prev) => {
               const next = { ...prev, monologue };
-              if (!supabaseLive) persistLocal(next);
+              if (!supabaseLive) persistServerBoard(next);
               return next;
             });
             showToast('Buku Monolog diperbarui.');
@@ -1241,7 +1314,7 @@ export default function BirthdayRoomApp() {
                   ...prev,
                   gallery: [...prev.gallery, { id: `gal-${Date.now()}`, src: url, caption, tilt: '-1.5deg' }],
                 };
-                persistLocal(next);
+                persistServerBoard(next);
                 return next;
               });
             }
@@ -1261,7 +1334,7 @@ export default function BirthdayRoomApp() {
             }
             setState((prev) => {
               const next = { ...prev, gallery: prev.gallery.filter((g) => g.id !== id) };
-              if (!supabaseLive) persistLocal(next);
+              if (!supabaseLive) persistServerBoard(next);
               return next;
             });
             showToast('Foto dihapus.');
@@ -1295,7 +1368,7 @@ export default function BirthdayRoomApp() {
                   ...prev,
                   gifts: [{ id: `gift-${Date.now()}`, name, note, url, photo: photoUrl, claimed: false }, ...prev.gifts],
                 };
-                persistLocal(next);
+                persistServerBoard(next);
                 return next;
               });
             }
@@ -1315,7 +1388,7 @@ export default function BirthdayRoomApp() {
             }
             setState((prev) => {
               const next = { ...prev, gifts: prev.gifts.filter((g) => g.id !== id) };
-              if (!supabaseLive) persistLocal(next);
+              if (!supabaseLive) persistServerBoard(next);
               return next;
             });
             showToast('Item wishlist dihapus.');
@@ -1334,7 +1407,7 @@ export default function BirthdayRoomApp() {
             }
             setState((prev) => {
               const next = { ...prev, wishes: prev.wishes.filter((w) => w.id !== id) };
-              if (!supabaseLive) persistLocal(next);
+              if (!supabaseLive) persistServerBoard(next);
               return next;
             });
             showToast('Ucapan dihapus.');
